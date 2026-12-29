@@ -12,7 +12,8 @@ KINDS = {".txt": "txt", ".md": "md"}
 ENCODINGS = ("utf-8", "utf-16", "windows-1254", "windows-1252")
 
 # Control characters have no shape on paper. Tab and newline stay.
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f]")
+_LINE_END = re.compile(r"\r\n|[\r\x0b\x0c]")
 
 
 class ReadError(ValueError):
@@ -50,7 +51,7 @@ def read(name: str, data: bytes, encoding: str | None = None) -> Source:
     else:
         raise ReadError("This encoding is not supported. Pick one from the list.")
 
-    text = text.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    text = _LINE_END.sub("\n", text.removeprefix("\ufeff"))
     text = _CONTROL.sub("", text)
     if not text.strip():
         raise ReadError("This file is empty. Add some text and try again.")

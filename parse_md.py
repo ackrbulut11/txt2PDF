@@ -15,6 +15,7 @@ TAB_WIDTH = 4
 # Deeper lists and quotes keep their text but stop moving to the right.
 MAX_DEPTH = 10
 SAFE_LINKS = ("http://", "https://", "mailto:")
+MAX_LINK = 8000  # Typst refuses longer ones
 
 # With html off, tags are not parsed. They stay in the text as they were typed.
 _markdown = MarkdownIt("commonmark", {"html": False, "maxNesting": 100}).enable("table")
@@ -102,7 +103,8 @@ def _collect(node: SyntaxTreeNode, style: Run, runs: list[Run]) -> None:
             _collect_all(node, replace(style, italic=True), runs)
         case "link":
             href = str(node.attrs.get("href", ""))
-            link = href if href.lower().startswith(SAFE_LINKS) else None
+            works = href.lower().startswith(SAFE_LINKS) and len(href.encode()) <= MAX_LINK
+            link = href if works else None
             _collect_all(node, replace(style, link=link), runs)
         case _:
             raise ValueError(f"Unknown Markdown text: {node.type}")

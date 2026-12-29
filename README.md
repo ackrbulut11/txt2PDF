@@ -29,7 +29,7 @@ The first start needs the internet to install a few packages. After that it work
 - Files can be up to 10 MB. Very large files take longer.
 - Pictures are not added. Their alt text is shown instead.
 - HTML inside Markdown is shown as plain text.
-- Emoji and scripts such as Arabic or Chinese are not supported.
+- Emoji, some symbols, and scripts such as Arabic or Chinese are not supported.
 - In TXT files, columns made with spaces or tabs line up only with the Mono font.
 
 ## Tests

@@ -155,6 +155,7 @@ async def open_file(request: Request) -> dict:
 @app.post("/api/files/{file_id}/encoding")
 async def change_encoding(file_id: str, choice: EncodingChoice) -> dict:
     file = _file(file_id)
+    file.newest_preview = ""  # previews of the old text are not needed now
     return await asyncio.to_thread(_open, file_id, file.name, file.data, choice.encoding)
 
 

@@ -200,3 +200,56 @@ def test_two_requests_at_once(renderer):
 def test_old_request_is_skipped(renderer):
     with pytest.raises(Superseded):
         renderer.preview(parse_txt("x", "t"), Settings(), still_wanted=lambda: False)
+
+
+def test_narrow_table_columns_do_not_overlap(read_pdf):
+    words = ["Başlangıç", "Sorumlu", "Gerçekleştirilenler", "Karşılaştırma", "Değerlendirme", "Tamamlanmamış"]
+    row = "| " + " | ".join(words) + " |\n"
+    pdf = read_pdf(parse_md(row + "|---" * 6 + "|\n" + row, "t"), size=18, margin="wide", page_numbers=False)
+    # Words that are too wide continue on the next line of their own cell.
+    lines = [line for line in text_of(pdf).split("\n") if line.strip()]
+    assert len(lines) > 12
+    assert max(lefts_of(pdf.pages[0]).values()) < 595 - 99
+
+
+def test_long_word_in_a_heading_wraps(read_pdf):
+    word = "Donaudampfschifffahrtsgesellschaft"
+    pdf = read_pdf(parse_md(f"# {word}", "t"), size=18, margin="wide", page_numbers=False)
+    lines = text_of(pdf).split()
+    assert len(lines) > 1 and "".join(lines) == word
+
+
+def test_non_breaking_spaces_can_wrap(read_pdf):
+    text = "\u00a0".join(["kelime"] * 40)
+    pdf = read_pdf(parse_txt(text, "t"), font="mono", page_numbers=False)
+    assert text_of(pdf).count("kelime") == 40 and right_edge(pdf) <= 68
+
+
+def test_very_long_link_keeps_its_text(read_pdf):
+    document = parse_md(f"[click](https://e.com/{'a' * 9000})", "t")
+    assert "click" in text_of(read_pdf(document))
+
+
+def test_flattened_items_get_their_own_lines(read_pdf):
+    text = "".join("  " * n + f"- L{n}a\n" + "  " * n + f"- L{n}b\n" for n in range(13))
+    lines = [line.split()[-1] for line in text_of(read_pdf(parse_md(text, "t"))).split("\n") if "L" in line]
+    assert len(lines) == 26
+
+
+def test_preview_of_one_long_list_is_cut(renderer, monkeypatch):
+    monkeypatch.setattr(render, "PREVIEW_PAGES", 3)
+    document = parse_md("- word\n" * 5000, "t")
+    pages, more = renderer.preview(document, Settings())
+    assert (len(pages), more) == (3, True)
+    assert len(render._first_blocks(document.blocks, 300)[0][0].items) == 300
+
+
+def test_list_keeps_its_distance_from_a_paragraph(read_pdf):
+    heights = {}
+
+    def visit(text, cm, tm, _font, _size):
+        if text.strip():
+            heights[text.strip()] = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+
+    read_pdf(parse_md("above\n\n- one\n- two", "t")).pages[0].extract_text(visitor_text=visit)
+    assert abs(heights["above"] - heights["one"]) > abs(heights["one"] - heights["two"]) + 3

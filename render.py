@@ -10,7 +10,7 @@ import json
 import re
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -24,8 +24,9 @@ from document import (
 FONTS = Path(__file__).parent / "fonts"
 PREVIEW_PAGES = 200
 
-# Words this long may be wider than the page, so the template measures them.
-_LONG_WORD = re.compile(r"(\S{24,})")
+# Words this long may be wider than their place, so the template measures them.
+_LONG_WORD = re.compile(r"(\S{10,})")
+_LONG_WORD_IN_CELL = re.compile(r"(\S{4,})")  # table columns can be very narrow
 
 _FAMILIES = {
     # The other two families fill in letters that the first one does not have.
@@ -63,7 +64,8 @@ _TEMPLATE = r"""
   numbering: if look.page_numbers { "1" },
 )
 #set text(
-  font: look.fonts,
+  // Noto Serif builds signs like ≠ from two parts that do not meet.
+  font: look.fonts.map(name => (name: name, covers: if name == "Noto Serif" { regex("[^\u{2200}-\u{22ff}]") } else { regex(".") })),
   size: look.size * 1pt,
   weight: if look.bold { "bold" } else { "regular" },
   style: if look.italic { "italic" } else { "normal" },
@@ -84,9 +86,17 @@ _TEMPLATE = r"""
   it
 }
 
-// A word that is wider than its place may break between any two letters.
+// A word that is wider than its place may break between letters. On a wide line
+// it breaks after every few letters, which takes far less memory.
 #let long-word(word, width) = context {
-  if measure(word).width <= width.to-absolute() { word } else { word.clusters().map(box).join() }
+  let have = measure(word).width
+  let room = width.to-absolute()
+  if have <= room { word } else {
+    let letters = word.clusters()
+    let in-line = calc.max(room / have, 0) * letters.len()
+    let step = calc.clamp(calc.floor(in-line / 12), 1, 8)
+    letters.chunks(step).map(part => box(part.join())).join()
+  }
 }
 
 #let pieces(parts, width) = {
@@ -120,8 +130,12 @@ _TEMPLATE = r"""
 }
 
 #let blocks(items, width) = {
+  let previous = none
   for item in items {
     let kind = item.at(0)
+    // Without this, a list sticks to the paragraph above it.
+    if previous == "p" { parbreak() }
+    previous = kind
     if kind == "p" { par(runs(item.at(1), width)) }
     else if kind == "h" { heading(level: item.at(1), runs(item.at(2), width)) }
     else if kind == "lines" { lines(item.at(1), width) }
@@ -186,7 +200,9 @@ class Renderer:
         still_wanted: Callable[[], bool] | None = None,
     ) -> tuple[list[bytes], bool]:
         """Return the pages as SVG, and whether the PDF has more pages than that."""
-        blocks, was_cut = _first_blocks(document.blocks, PREVIEW_PAGES + 1)
+        # At the smallest size and margin a page holds under 75 lines.
+        blocks, room = _first_blocks(document.blocks, (PREVIEW_PAGES + 1) * 75)
+        was_cut = room <= 0 and blocks != document.blocks
         document = Document(document.title, blocks)
         pages = self._compile(document, settings, "svg", still_wanted)
         if isinstance(pages, bytes):
@@ -232,54 +248,82 @@ def _pack_block(block: Block, tight: bool) -> list:
         case Code(lines):
             return ["code", _pack_lines(lines)]
         case ListBlock(items, ordered, start, is_tight):
-            return ["list", ordered, start, is_tight, [_pack_blocks(item, is_tight) for item in items]]
+            return ["list", ordered, start, is_tight, [_pack_item(item, is_tight) for item in items]]
         case Quote(children):
             return ["quote", _pack_blocks(children)]
         case Table(header, rows, align):
-            cells = [{"runs": _pack_runs(cell)} for row in rows for cell in row]
-            return ["table", [{"runs": _pack_runs(cell)} for cell in header], cells, align]
+            cells = [_pack_cell(cell) for row in rows for cell in row]
+            return ["table", [_pack_cell(cell) for cell in header], cells, align]
         case Rule():
             return ["rule"]
 
 
+def _pack_item(blocks: list[Block], tight: bool) -> list[list]:
+    # Two paragraphs in one item need space between them, even in a tight list.
+    paragraphs = sum(isinstance(block, Paragraph) for block in blocks)
+    return _pack_blocks(blocks, tight and paragraphs <= 1)
+
+
+def _pack_cell(runs: list[Run]) -> dict:
+    return {"runs": _pack_runs(runs, _LONG_WORD_IN_CELL)}
+
+
 def _pack_lines(lines: list[str]) -> list:
-    return [_pack_text(line) if _LONG_WORD.search(line) else line for line in lines]
-
-
-def _pack_runs(runs: list[Run]) -> list:
     return [
-        0 if run.text == "\n" else [_pack_text(run.text), run.bold, run.italic, run.code, run.link]
+        _pack_text(line, _LONG_WORD) if _LONG_WORD.search(line) or "\u00a0" in line else line
+        for line in lines
+    ]
+
+
+def _pack_runs(runs: list[Run], long_word: re.Pattern = _LONG_WORD) -> list:
+    return [
+        0 if run.text == "\n" else [_pack_text(run.text, long_word), run.bold, run.italic, run.code, run.link]
         for run in runs
     ]
 
 
-def _pack_text(text: str) -> list:
+def _pack_text(text: str, long_word: re.Pattern) -> list:
     """Split text so that each long word stands alone, as a list of one."""
-    parts = _LONG_WORD.split(text)
+    # A non-breaking space would push the rest of the line off the page.
+    parts = long_word.split(text.replace("\u00a0", " "))
     return [[part] if index % 2 else part for index, part in enumerate(parts) if part]
 
 
-def _first_blocks(blocks: list[Block], pages: int) -> tuple[list[Block], bool]:
-    """Return enough blocks to fill this many pages, and whether any were left out.
+def _first_blocks(blocks: list[Block], room: int) -> tuple[list[Block], int]:
+    """Return blocks from the beginning that fill this many lines, and the room left.
 
-    What comes later in a document never changes an earlier page, so a preview of
-    the beginning looks the same as the full PDF.
+    What comes later in a document does not change an earlier page, so a preview of
+    the beginning looks the same as the full PDF. Tables and numbered lists are the
+    exception: their last rows can change the width of the first ones. They stay whole.
     """
-    # At the smallest size and margin a page holds under 75 lines of 300 letters.
-    room = pages * 75
     first: list[Block] = []
-    for index, block in enumerate(blocks):
+    for block in blocks:
+        if room <= 0:
+            break
         match block:
             case PlainLines(lines) | Code(lines):
-                for count, line in enumerate(lines):
-                    room -= 1 + len(line) // 300
-                    if room <= 0 and (count + 1 < len(lines) or index + 1 < len(blocks)):
-                        return [*first, type(block)(lines[: count + 1])], True
+                kept = []
+                for line in lines:
+                    if room <= 0:
+                        break
+                    kept.append(line)
+                    room -= _least_lines(len(line))
+                block = type(block)(kept)
+            case ListBlock(items, ordered=False):
+                kept = []
+                for item in items:
+                    if room <= 0:
+                        break
+                    part, room = _first_blocks(item, room)
+                    kept.append(part)
+                block = replace(block, items=kept)
             case Paragraph(runs) | Heading(_, runs):
-                room -= 1 + sum(len(run.text) for run in runs) // 300
+                room -= _least_lines(sum(len(run.text) for run in runs))
             case _:
                 room -= 1
         first.append(block)
-        if room <= 0 and index + 1 < len(blocks):
-            return first, True
-    return first, False
+    return first, room
+
+
+def _least_lines(letters: int) -> int:
+    return 1 + letters // 300  # no line holds 300 letters

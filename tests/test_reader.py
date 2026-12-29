@@ -46,7 +46,7 @@ def test_every_choice_decodes_any_bytes():
 
 
 def test_line_ends_and_control_characters():
-    assert read("a.txt", b"a\r\nb\rc\n\td\x07\x0c").text == "a\nb\nc\n\td"
+    assert read("a.txt", b"a\r\nb\rc\n\td\x07\x0ce").text == "a\nb\nc\n\td\ne"
 
 
 def test_name_parts():
