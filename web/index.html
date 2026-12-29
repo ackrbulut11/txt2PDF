@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TXT2PDF</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="preload" href="/fonts/patrick-hand/PatrickHand-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-screen="open">
+  <input type="file" id="picker" accept=".txt,.md" aria-label="Choose a file" hidden>
+
+  <main id="open-screen" class="open-screen">
+    <section class="intro">
+      <h1 class="big-title">TXT2PDF
+        <svg class="underline" viewBox="0 0 430 16" aria-hidden="true">
+          <path d="M3 11 C40 8 70 7 110 8 S200 11 250 8 S340 2 427 10"/>
+        </svg>
+      </h1>
+      <p class="tagline">Drop your notes, get a clean PDF.</p>
+      <ul class="ticks">
+        <li><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M2 13 L6 20 Q10 9 18 2"/></svg>txt and md</li>
+        <li><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M2 13 L6 20 Q10 9 18 2"/></svg>keeps your formatting</li>
+        <li><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M2 13 L6 20 Q10 9 18 2"/></svg>works offline</li>
+      </ul>
+    </section>
+
+    <section id="drop-box" class="drop-box" aria-label="Open a file">
+      <svg class="arrow" viewBox="0 0 68 102" aria-hidden="true">
+        <path d="M33 4 C36 34 31 58 34 97 M4 71 L34 97 L65 69"/>
+      </svg>
+      <p id="drop-text" class="drop-text">drop your file here</p>
+      <button type="button" id="choose" class="ink-button">or choose one</button>
+      <p id="open-error" class="error" role="alert"></p>
+    </section>
+  </main>
+
+  <main id="edit-screen" class="edit-screen" hidden>
+    <form id="settings" class="settings" autocomplete="off">
+      <h1 class="small-title">TXT2PDF</h1>
+      <p id="file-line" class="file-line" tabindex="-1"><span id="file-name"></span>, <button type="button" id="change" class="link-button" aria-label="change file">change</button></p>
+
+      <div id="encoding-row" class="encoding" hidden>
+        <label for="encoding">encoding</label>
+        <select id="encoding" aria-describedby="encoding-hint">
+          <option value="utf-8">UTF-8</option>
+          <option value="utf-16">UTF-16</option>
+          <option value="windows-1254">Windows-1254 (Turkish)</option>
+          <option value="windows-1252">Windows-1252 (German, English)</option>
+        </select>
+        <p id="encoding-hint" class="hint">Letters look wrong? Try another one.</p>
+      </div>
+      <p id="edit-error" class="error" role="alert"></p>
+
+      <fieldset>
+        <legend>font</legend>
+        <div class="options">
+          <label class="option face-serif"><input type="radio" name="font" value="serif" checked><span>Serif</span></label>
+          <label class="option face-sans"><input type="radio" name="font" value="sans"><span>Sans</span></label>
+          <label class="option face-mono"><input type="radio" name="font" value="mono"><span>Mono</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>size</legend>
+        <div class="options size">
+          <button type="button" id="smaller" class="step" aria-label="smaller"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10 H19"/></svg></button>
+          <output id="size" aria-live="polite">11 pt</output>
+          <button type="button" id="bigger" class="step" aria-label="bigger"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10 H19 M10 1 V19"/></svg></button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>all text</legend>
+        <div class="options">
+          <label class="option bold"><input type="checkbox" name="bold"><span>Bold</span></label>
+          <label class="option italic"><input type="checkbox" name="italic"><span>Italic</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>margins</legend>
+        <div class="options">
+          <label class="option"><input type="radio" name="margin" value="narrow"><span>Narrow</span></label>
+          <label class="option"><input type="radio" name="margin" value="normal" checked><span>Normal</span></label>
+          <label class="option"><input type="radio" name="margin" value="wide"><span>Wide</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend id="numbers-label">page numbers</legend>
+        <div class="options">
+          <label class="option"><input type="checkbox" name="page_numbers" aria-labelledby="numbers-label" checked><span class="when-on">On</span><span class="when-off">Off</span></label>
+        </div>
+      </fieldset>
+
+      <button type="submit" id="download" class="ink-button download">Download PDF</button>
+      <p id="download-error" class="error" role="alert"></p>
+    </form>
+
+    <section class="preview" aria-label="Preview">
+      <div class="desk">
+        <div id="sheets"></div>
+        <span class="tape tape-left" aria-hidden="true"></span>
+        <span class="tape tape-right" aria-hidden="true"></span>
+      </div>
+      <p id="more" class="hint" hidden></p>
+      <p id="status" class="visually-hidden" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
