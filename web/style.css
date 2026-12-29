@@ -126,6 +126,7 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
   gap: 28px;
   align-items: start;
   padding-right: 48px;
+  overflow-x: clip; /* the tape may reach past the window */
 }
 
 .settings {
@@ -164,7 +165,7 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 }
 
 fieldset { min-width: 0; margin-top: 23px; padding: 0; border: 0; }
-.file-line + .encoding + .error + fieldset { margin-top: 18px; }
+.error + fieldset { margin-top: 18px; }
 legend { padding: 0; }
 
 .options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink); font-size: 24px; }
@@ -212,6 +213,11 @@ legend { padding: 0; }
 .tape { position: absolute; top: 1.4cqw; width: 21.3cqw; height: 6.1cqw; background: var(--tape); translate: 0 -50%; }
 .tape-left { left: 4.5cqw; rotate: -32deg; margin-left: -10.65cqw; }
 .tape-right { right: 4.5cqw; rotate: 32deg; margin-right: -10.65cqw; }
+
+/* High contrast mode draws see-through borders, so hide them again */
+@media (forced-colors: active) {
+  .option:not(:has(:checked)) { border-color: Canvas; }
+}
 
 /* Narrow windows: one column */
 

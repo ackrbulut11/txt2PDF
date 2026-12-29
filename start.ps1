@@ -27,9 +27,10 @@ function Test-Python([string[]]$Command) {
 
 function New-Environment {
     if ($uv) {
-        & $uv.Source venv --quiet --clear --python '>=3.11' .venv
+        & $uv.Source venv --quiet --clear --seed --python '>=3.11' .venv
     }
-    else {
+    # Without uv, or when it fails, look for an installed Python
+    if (-not $uv -or $LASTEXITCODE -ne 0) {
         $choices = @(@('py', '-3'), @('py', '-3.14'), @('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('python'), @('python3'))
         $found = $choices | Where-Object { Test-Python $_ } | Select-Object -First 1
         if (-not $found) {
@@ -48,14 +49,15 @@ $ready = (Test-Python @($python)) -and (Test-Path -LiteralPath $stamp) -and
 
 if (-not $ready) {
     Write-Host "`n  Setting up txt2PDF. This is needed only once..."
-    if (-not (Test-Python @($python))) { New-Environment }
+    # Without the stamp the last setup did not finish, so start again
+    if (-not (Test-Python @($python)) -or -not (Test-Path -LiteralPath $stamp)) { New-Environment }
     if ($uv) {
         & $uv.Source pip install --quiet --python $python -r requirements.txt
     }
-    else {
+    if (-not $uv -or $LASTEXITCODE -ne 0) {
         & $python -m pip install --quiet --disable-pip-version-check -r requirements.txt
     }
-    if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The setup did not finish. Check your internet connection and run this file again.' }
+    if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The setup did not finish. Check your internet connection, close txt2PDF if it is open, and run this file again.' }
     Set-Content -LiteralPath $stamp -Value $wanted
 }
 

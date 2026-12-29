@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import replace
+from itertools import groupby
 
 from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
@@ -79,22 +80,22 @@ def _inline(node: SyntaxTreeNode) -> list[Run]:
     for inline in node.children:
         for child in inline.children:
             _collect(child, Run(""), runs)
-    return runs
+    return _join(runs)
 
 
 def _collect(node: SyntaxTreeNode, style: Run, runs: list[Run]) -> None:
     match node.type:
         case "text":
-            _add(runs, replace(style, text=node.content))
+            runs.append(replace(style, text=node.content))
         case "code_inline":
-            _add(runs, replace(style, text=node.content, code=True))
+            runs.append(replace(style, text=node.content, code=True))
         case "softbreak":
-            _add(runs, replace(style, text=" "))
+            runs.append(replace(style, text=" "))
         case "hardbreak":
             runs.append(Run("\n"))
         case "image":
             # Images are never loaded, the reader sees the alt text.
-            _add(runs, replace(style, text=_plain(node) or "[image]"))
+            runs.append(replace(style, text=_plain(node) or "[image]"))
         case "strong":
             _collect_all(node, replace(style, bold=True), runs)
         case "em":
@@ -112,14 +113,19 @@ def _collect_all(node: SyntaxTreeNode, style: Run, runs: list[Run]) -> None:
         _collect(child, style, runs)
 
 
-def _add(runs: list[Run], run: Run) -> None:
-    """Append a run, or join it to the last one when the style is the same."""
-    if not run.text:
-        return
-    if runs and runs[-1].text != "\n" and replace(runs[-1], text="") == replace(run, text=""):
-        runs[-1].text += run.text
-    else:
-        runs.append(run)
+def _join(runs: list[Run]) -> list[Run]:
+    """Join neighbours that have the same style. Line breaks stay alone."""
+
+    def style(run: Run) -> tuple:
+        return run.text == "\n", run.bold, run.italic, run.code, run.link
+
+    joined: list[Run] = []
+    for (is_break, *look), group in groupby(runs, key=style):
+        if is_break:
+            joined += group
+        elif text := "".join(run.text for run in group):
+            joined.append(Run(text, *look))
+    return joined
 
 
 def _plain(node: SyntaxTreeNode) -> str:

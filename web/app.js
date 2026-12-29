@@ -2,6 +2,7 @@
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const SETTINGS_DELAY = 200;
+const RETRY_PAUSE = 5000;
 const MIN_SIZE = 8;
 const MAX_SIZE = 18;
 
@@ -11,7 +12,7 @@ const picker = $("picker");
 const dropBox = $("drop-box");
 const sheets = $("sheets");
 
-let file = null; // the File itself, kept in case the server forgets it
+let file = null; // {name, bytes}, kept in case the server forgets it
 let doc = null; // {id, name, encoding, certain}
 let size = 11;
 
@@ -43,7 +44,7 @@ function callJson(path, body, signal) {
 
 async function upload(source) {
   const headers = { "X-File-Name": encodeURIComponent(source.name) };
-  return (await call("/api/files", { headers, body: source })).json();
+  return (await call("/api/files", { headers, body: source.bytes })).json();
 }
 
 /* The server keeps only the last few files. If it lost ours, send it again once. */
@@ -78,7 +79,21 @@ function check(source) {
   if (source.size === 0) throw new AppError("This file is empty. Add some text and try again.");
 }
 
+/* Read once. The file on disk may change or go away later. */
+async function readBytes(source) {
+  try {
+    return await source.arrayBuffer();
+  } catch {
+    throw new AppError("This file could not be read. Choose it again.");
+  }
+}
+
 let opening = 0;
+
+function showOpening(busy) {
+  $("drop-text").textContent = busy ? "opening your file" : "drop your file here";
+  $("change").textContent = busy ? "opening" : "change";
+}
 
 async function open(source) {
   const turn = ++opening;
@@ -86,14 +101,17 @@ async function open(source) {
   show(errorPlace, null);
   try {
     check(source);
-    const opened = await upload(source);
+    showOpening(true);
+    const next = { name: source.name, bytes: await readBytes(source) };
+    const opened = await upload(next);
     if (turn !== opening) return;
-    file = source;
+    file = next;
     doc = opened;
     showEditor();
   } catch (error) {
     if (turn === opening) show(errorPlace, error);
   }
+  if (turn === opening) showOpening(false);
 }
 
 function showEditor() {
@@ -116,20 +134,28 @@ function showEncoding() {
   $("encoding").value = doc.encoding;
 }
 
-$("encoding").addEventListener("change", async (event) => {
-  const current = doc;
+/* One change at a time, so the server always ends with the last choice. */
+let encodingWork = Promise.resolve();
+
+$("encoding").addEventListener("change", (event) => {
+  const encoding = event.target.value;
+  const source = file;
+  const isNewest = () => file === source && encodingWork === work;
   stopPreview();
   show("edit-error", null);
-  try {
-    const changed = await (await callForFile("encoding", { encoding: event.target.value })).json();
-    if (doc !== current) return;
-    doc = changed;
+  const work = encodingWork.then(async () => {
+    if (!isNewest()) return;
+    try {
+      const changed = await (await callForFile("encoding", { encoding })).json();
+      if (file === source) doc = changed;
+    } catch (error) {
+      if (isNewest()) show("edit-error", error);
+    }
+    if (!isNewest()) return;
+    showEncoding();
     refresh();
-  } catch (error) {
-    if (doc !== current) return;
-    show("edit-error", error);
-  }
-  showEncoding();
+  });
+  encodingWork = work;
 });
 
 /* Choosing and dropping */
@@ -209,7 +235,7 @@ let timer = 0;
 let turn = 0; // only the answer to the newest request may be shown
 let request = null;
 let preview = null; // {preview, pages, more}
-let mayRetry = true;
+let lastRetry = -Infinity;
 
 function stopPreview() {
   clearTimeout(timer);
@@ -219,7 +245,6 @@ function stopPreview() {
 
 function settingsChanged() {
   stopPreview();
-  mayRetry = true;
   timer = setTimeout(refresh, SETTINGS_DELAY);
 }
 
@@ -230,10 +255,10 @@ async function refresh() {
   try {
     const answer = await (await callForFile("preview", settings(), request.signal)).json();
     if (mine !== turn) return;
-    show("edit-error", null);
+    show("preview-error", null);
     showPreview(answer);
   } catch (error) {
-    if (mine === turn && error.status !== 409) show("edit-error", error);
+    if (mine === turn && error.status !== 409) show("preview-error", error);
   }
 }
 
@@ -251,7 +276,9 @@ const watcher = new IntersectionObserver(
 
 function clearSheets() {
   preview = null;
-  mayRetry = true;
+  $("more").hidden = true;
+  $("status").textContent = "";
+  show("preview-error", null);
   watcher.disconnect();
   sheets.replaceChildren();
   addSheet(); // an empty page to look at until the first answer
@@ -289,11 +316,13 @@ function loadPage(sheet) {
   });
   image.addEventListener("error", () => {
     if (preview !== source || !sheet.near) return;
-    if (mayRetry) {
-      mayRetry = false;
+    // The server may have dropped this preview. Ask again, but not in a loop.
+    preview = null;
+    if (performance.now() - lastRetry > RETRY_PAUSE) {
+      lastRetry = performance.now();
       refresh();
     } else {
-      show("edit-error", new AppError("Some pages did not load. Change a setting to try again."));
+      show("preview-error", new AppError("Some pages did not load. Change a setting to try again."));
     }
   });
   image.src = `/api/previews/${source.preview}/${sheet.number}.svg`;
@@ -305,11 +334,12 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = $("download");
   if (button.getAttribute("aria-disabled") === "true") return;
-  const name = doc.name.replace(/\.[^.]*$/, "") + ".pdf";
   button.setAttribute("aria-disabled", "true");
   button.textContent = "One moment";
   show("download-error", null);
   try {
+    await encodingWork;
+    const name = doc.name.replace(/\.[^.]*$/, "") + ".pdf";
     const url = URL.createObjectURL(await (await callForFile("pdf", settings())).blob());
     const link = document.createElement("a");
     link.href = url;
