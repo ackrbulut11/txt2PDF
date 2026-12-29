@@ -31,7 +31,7 @@ async function call(path, options = {}) {
     response = await fetch(path, { method: "POST", ...options });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new AppError("The app is not running. Start it again with start.ps1.");
+    throw new AppError("txt2PDF is closed. Open it from your desktop, then try again.");
   }
   if (response.ok) return response;
   const body = await response.json().catch(() => ({}));
@@ -70,9 +70,6 @@ function show(place, error) {
 /* Opening a file */
 
 function check(source) {
-  if (!/\.(txt|md)$/i.test(source.name)) {
-    throw new AppError("Only .txt and .md files work here. Save your file as one of these and try again.");
-  }
   if (source.size > MAX_BYTES) {
     throw new AppError("This file is over 10 MB. Split it into smaller files and try again.");
   }
@@ -96,6 +93,7 @@ function showOpening(busy) {
 }
 
 async function open(source) {
+  if (!/\.(txt|md)$/i.test(source.name)) return; // other files are ignored
   const turn = ++opening;
   const errorPlace = doc ? "edit-error" : "open-error";
   show(errorPlace, null);
