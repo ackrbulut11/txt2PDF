@@ -31,7 +31,7 @@ async function call(path, options = {}) {
     response = await fetch(path, { method: "POST", ...options });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new AppError("txt2PDF is closed. Open it from your desktop, then try again.");
+    throw new AppError("txt2PDF stopped working. Close it and open it again.");
   }
   if (response.ok) return response;
   const body = await response.json().catch(() => ({}));
@@ -62,14 +62,33 @@ async function callForFile(action, body, signal) {
   return callJson(`/api/files/${id}/${action}`, body, signal);
 }
 
-function show(place, error) {
-  if (error && error.name === "AbortError") return;
-  $(place).textContent = error ? error.message : "";
+/* Messages */
+
+const NOTE_TIME = 7000;
+let noteTimer = 0;
+let noteStays = false;
+
+/* A message goes away by itself, unless its problem is still there. */
+function say(error, stays = false) {
+  if (error.name === "AbortError") return;
+  clearTimeout(noteTimer);
+  $("note").textContent = error.message;
+  noteStays = stays;
+  if (!stays) noteTimer = setTimeout(hush, NOTE_TIME);
+}
+
+function hush() {
+  clearTimeout(noteTimer);
+  $("note").textContent = "";
+  noteStays = false;
 }
 
 /* Opening a file */
 
 function check(source) {
+  if (!/\.(txt|md)$/i.test(source.name)) {
+    throw new AppError("Only .txt and .md files work here. Save your file as one of these and try again.");
+  }
   if (source.size > MAX_BYTES) {
     throw new AppError("This file is over 10 MB. Split it into smaller files and try again.");
   }
@@ -93,10 +112,8 @@ function showOpening(busy) {
 }
 
 async function open(source) {
-  if (!/\.(txt|md)$/i.test(source.name)) return; // other files are ignored
   const turn = ++opening;
-  const errorPlace = doc ? "edit-error" : "open-error";
-  show(errorPlace, null);
+  hush();
   try {
     check(source);
     showOpening(true);
@@ -107,7 +124,7 @@ async function open(source) {
     doc = opened;
     showEditor();
   } catch (error) {
-    if (turn === opening) show(errorPlace, error);
+    if (turn === opening) say(error);
   }
   if (turn === opening) showOpening(false);
 }
@@ -118,11 +135,10 @@ function showEditor() {
   $("edit-screen").hidden = false;
   $("file-name").textContent = doc.name;
   document.title = `${doc.name} - TXT2PDF`;
-  show("edit-error", null);
-  show("download-error", null);
+  $("file-name").title = doc.name;
   showEncoding();
   clearSheets();
-  window.scrollTo(0, 0);
+  $("preview").scrollTop = 0;
   $("file-line").focus({ preventScroll: true });
   refresh();
 }
@@ -140,14 +156,14 @@ $("encoding").addEventListener("change", (event) => {
   const source = file;
   const isNewest = () => file === source && encodingWork === work;
   stopPreview();
-  show("edit-error", null);
+  hush();
   const work = encodingWork.then(async () => {
     if (!isNewest()) return;
     try {
       const changed = await (await callForFile("encoding", { encoding })).json();
       if (file === source) doc = changed;
     } catch (error) {
-      if (isNewest()) show("edit-error", error);
+      if (isNewest()) say(error);
     }
     if (!isNewest()) return;
     showEncoding();
@@ -195,7 +211,7 @@ window.addEventListener("drop", (event) => {
   if (!doc && !dropBox.contains(event.target)) return;
   const { files } = event.dataTransfer;
   if (files.length === 1) open(files[0]);
-  else show(doc ? "edit-error" : "open-error", new AppError("Drop one file at a time."));
+  else say(new AppError("Drop one file at a time."));
 });
 
 /* Settings */
@@ -253,14 +269,14 @@ async function refresh() {
   try {
     const answer = await (await callForFile("preview", settings(), request.signal)).json();
     if (mine !== turn) return;
-    show("preview-error", null);
+    if (noteStays) hush();
     showPreview(answer);
   } catch (error) {
-    if (mine === turn && error.status !== 409) show("preview-error", error);
+    if (mine === turn && error.status !== 409) say(error, true);
   }
 }
 
-/* Only pages near the window are loaded. Pages far away are let go again. */
+/* Only pages near the visible part are loaded. Pages far away are let go again. */
 const watcher = new IntersectionObserver(
   (entries) => {
     for (const { target, isIntersecting } of entries) {
@@ -269,14 +285,13 @@ const watcher = new IntersectionObserver(
       else target.replaceChildren();
     }
   },
-  { rootMargin: "1200px 0px" },
+  { root: $("preview"), rootMargin: "1200px 0px" },
 );
 
 function clearSheets() {
   preview = null;
   $("more").hidden = true;
   $("status").textContent = "";
-  show("preview-error", null);
   watcher.disconnect();
   sheets.replaceChildren();
   addSheet(); // an empty page to look at until the first answer
@@ -320,7 +335,7 @@ function loadPage(sheet) {
       lastRetry = performance.now();
       refresh();
     } else {
-      show("preview-error", new AppError("Some pages did not load. Change a setting to try again."));
+      say(new AppError("Some pages did not load. Change a setting to try again."), true);
     }
   });
   image.src = `/api/previews/${source.preview}/${sheet.number}.svg`;
@@ -334,7 +349,7 @@ form.addEventListener("submit", async (event) => {
   if (button.getAttribute("aria-disabled") === "true") return;
   button.setAttribute("aria-disabled", "true");
   button.textContent = "One moment";
-  show("download-error", null);
+  hush();
   try {
     await encodingWork;
     const name = doc.name.replace(/\.[^.]*$/, "") + ".pdf";
@@ -345,7 +360,7 @@ form.addEventListener("submit", async (event) => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error) {
-    show("download-error", error);
+    say(error);
   }
   button.textContent = "Download PDF";
   button.setAttribute("aria-disabled", "false");

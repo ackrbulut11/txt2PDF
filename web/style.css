@@ -3,6 +3,8 @@
 @font-face { font-family: "Noto Sans"; src: url("/fonts/noto-sans/NotoSans-Regular.ttf"); }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"); }
 
+/* --u is one pixel in a window that is 900 px high. Sizes made with it grow and
+   shrink with the window, so everything fits without scrolling. */
 :root {
   --paper: #ffffff;
   --grid: #cfe0f5;
@@ -13,8 +15,10 @@
   --sheet-line: #8a9bc4;
   --hand-drawn: 255px 18px 225px 18px / 18px 225px 18px 255px;
   --circle: 50% 46% 52% 44% / 60% 48% 56% 50%;
-  --red-line: 112px;
-  --side: 56px;
+  --u: clamp(0.56px, 100vh / 900, 1.35px);
+  --small: max(17px, 22 * var(--u));
+  --red-line: clamp(28px, 7.78vw, 112px);
+  --side: clamp(20px, 3.9vw, 56px);
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -22,7 +26,8 @@
 
 body {
   position: relative;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   color: var(--text);
   background-color: var(--paper);
   /* The only gradients here: they draw the squares of the notebook. */
@@ -30,9 +35,9 @@ body {
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 28px 28px;
-  font: 26px/1.3 "Patrick Hand", cursive;
+  font: max(18px, 26 * var(--u))/1.3 "Patrick Hand", cursive;
 }
-body[data-screen="edit"] { --red-line: 104px; }
+body[data-screen="edit"] { --red-line: clamp(24px, (100vw - 560px) * 0.118, 104px); }
 
 /* The red margin line of the notebook */
 body::before {
@@ -60,8 +65,8 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 }
 
 .ink-button {
-  min-height: 56px;
-  padding: 8px 40px;
+  min-height: max(44px, 56 * var(--u));
+  padding: calc(8 * var(--u)) calc(40 * var(--u));
   border: 0;
   border-radius: var(--hand-drawn);
   background: var(--ink);
@@ -69,10 +74,25 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 }
 .ink-button:hover, .link-button:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .link-button:hover { text-decoration-thickness: 3px; }
+.hint { font-size: var(--small); }
 
-.error { color: var(--red); font-size: 24px; }
-.error:empty { display: none; }
-.hint { font-size: 22px; }
+/* A message lies over the page: under the drop box, or at the end of the preview. */
+.note {
+  position: fixed;
+  right: var(--side);
+  width: 38.9vw;
+  padding: 5px 20px;
+  border: 3px solid var(--red);
+  border-radius: var(--hand-drawn);
+  background: var(--paper);
+  color: var(--red);
+  font-size: 24px;
+  line-height: 1.2;
+  text-align: center;
+}
+.note:empty { display: none; }
+[data-screen="open"] .note { top: calc(50vh + 239 * var(--u) + 8px); }
+[data-screen="edit"] .note { bottom: 20px; }
 
 /* Screen A: open a file */
 
@@ -81,66 +101,59 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
   grid-template-columns: minmax(0, 1fr) minmax(0, 38.9vw);
   gap: 28px;
   align-items: center;
-  min-height: 100vh;
-  padding: 28px var(--side) 28px calc(var(--red-line) + 56px);
+  height: 100vh;
+  padding: 0 var(--side) 0 calc(var(--red-line) + var(--side));
 }
 
 .big-title {
   display: inline-block;
   color: var(--ink);
-  font-size: clamp(72px, 8.06vw, 116px);
+  font-size: min(8.06vw, 116 * var(--u));
   font-weight: 400;
   line-height: 1.05;
 }
 /* width 0 keeps the drawing from stretching the title it sits under */
 .underline { display: block; width: 0; min-width: 109%; margin-top: -2px; overflow: visible; stroke: var(--red); stroke-width: 5; }
-.tagline { margin-top: 36px; color: var(--ink); font-size: 32px; }
+.tagline { margin-top: calc(36 * var(--u)); color: var(--ink); font-size: max(20px, 32 * var(--u)); }
 
-.ticks { margin-top: 28px; padding: 0; list-style: none; }
-.ticks li { display: flex; align-items: center; gap: 6px; min-height: 42px; }
-.ticks svg { flex: none; width: 19px; height: 21px; stroke-width: 2; }
+.ticks { margin-top: calc(28 * var(--u)); padding: 0; list-style: none; }
+.ticks li { display: flex; align-items: center; gap: 6px; min-height: calc(42 * var(--u)); }
+.ticks svg { flex: none; width: 0.73em; height: 0.81em; stroke-width: 2; }
 
 .drop-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 478px;
-  padding: 28px;
+  height: calc(478 * var(--u));
+  padding: 14px;
   border: 4px solid var(--ink);
   border-radius: var(--hand-drawn);
   background: var(--paper);
   text-align: center;
 }
 .drop-box.over { border-color: var(--red); }
-.arrow { width: 68px; height: 102px; color: var(--ink); stroke-width: 5; }
-.drop-text { margin: 44px 0 20px; color: var(--ink); font-size: clamp(34px, 3.2vw, 46px); line-height: 1.2; }
-.drop-box .ink-button { min-width: 230px; }
-.drop-box .error { max-width: 420px; margin-top: 18px; }
+.arrow { width: calc(68 * var(--u)); height: calc(102 * var(--u)); color: var(--ink); stroke-width: 5; }
+.drop-text { margin: calc(44 * var(--u)) 0 calc(20 * var(--u)); color: var(--ink); font-size: min(3.6vw, 46 * var(--u)); line-height: 1.2; }
+.drop-box .ink-button { min-width: calc(230 * var(--u)); }
 
-/* Screen B: settings and preview */
+/* Screen B: settings that always fit, and pages that scroll */
 
 .edit-screen {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 38.9vw);
-  gap: 28px;
-  align-items: start;
-  padding-right: 48px;
-  overflow-x: clip; /* the tape may reach past the window */
+  grid-template-columns: minmax(400px, 1fr) minmax(0, 46%);
+  height: 100vh;
 }
 
-.settings {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  /* Room around the controls, so scrolling never cuts a focus line */
-  padding: 36px 12px 28px calc(var(--red-line) + 33px);
-  overflow: hidden auto;
-}
-.small-title { color: var(--ink); font-size: 52px; font-weight: 400; line-height: 1.3; }
-.file-line { overflow-wrap: anywhere; }
+.settings { min-width: 0; padding: calc(36 * var(--u)) 12px 0 calc(var(--red-line) + clamp(16px, 2.3vw, 33px)); }
+.small-title { width: max-content; color: var(--ink); font-size: calc(52 * var(--u)); font-weight: 400; line-height: 1.1; }
+.small-title .underline { stroke-width: 7; }
+.file-line { display: flex; align-items: center; min-height: 44px; margin-top: calc(6 * var(--u)); }
+#file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-button {
+  flex: none;
   min-height: 44px;
+  margin-left: 0.3em;
   padding: 0;
   border: 0;
   background: none;
@@ -150,33 +163,31 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
   text-underline-offset: 3px;
 }
 
-.encoding { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 6px; }
+.encoding { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .encoding .hint { flex-basis: 100%; }
 .encoding select {
   min-width: 0;
-  max-width: 100%;
   min-height: 44px;
   padding: 2px 10px;
   border: 2px solid var(--ink);
   border-radius: var(--hand-drawn);
   background: var(--paper);
   color: var(--ink);
-  font-size: 22px;
+  font-size: var(--small);
 }
 
-fieldset { min-width: 0; margin-top: 23px; padding: 0; border: 0; }
-.error + fieldset { margin-top: 18px; }
+fieldset { min-width: 0; margin-top: calc(20 * var(--u)); padding: 0; border: 0; }
 legend { padding: 0; }
 
-.options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink); font-size: 24px; }
+.options { display: flex; align-items: center; gap: calc(10 * var(--u)); color: var(--ink); font-size: max(17px, 24 * var(--u)); }
 .option {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  min-height: 44px;
-  padding: 0 15px;
+  min-width: max(60px, 72 * var(--u));
+  min-height: max(44px, 44 * var(--u));
+  padding: 0 calc(15 * var(--u));
   border: 3px solid transparent;
   border-radius: var(--circle);
   line-height: 1.2;
@@ -191,19 +202,25 @@ legend { padding: 0; }
 .italic { font-style: italic; }
 .option:has(:checked) .when-off, .option:not(:has(:checked)) .when-on { display: none; }
 
-.size { gap: 14px; min-height: 52px; }
-.size output { min-width: 92px; font-size: 40px; line-height: 1.3; text-align: center; }
-.step { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: var(--red); }
-.step svg { width: 20px; height: 20px; stroke-width: 3; stroke-linecap: butt; }
+.size output { min-width: 2.4em; font-size: max(24px, 40 * var(--u)); line-height: 1.2; text-align: center; }
+.step { display: grid; place-items: center; width: max(44px, 48 * var(--u)); height: max(44px, 48 * var(--u)); padding: 0; border: 0; background: none; color: var(--red); }
+.step svg { width: 42%; stroke-width: 3; stroke-linecap: butt; }
 .step[aria-disabled="true"] { color: var(--sheet-line); cursor: default; }
 
-.download { min-width: 203px; min-height: 72px; margin-top: 20px; font-size: 32px; }
+.download { min-width: calc(234 * var(--u)); min-height: max(44px, 72 * var(--u)); margin-top: calc(22 * var(--u)); font-size: max(20px, 32 * var(--u)); }
 .download[aria-disabled="true"] { cursor: progress; }
-.download + .error { margin-top: 10px; }
 
-.preview { padding: 45px 0 56px; }
+.preview {
+  min-width: 0;
+  padding: calc(45 * var(--u)) clamp(8px, 2.3vw, 33px) calc(45 * var(--u)) 28px;
+  overflow: hidden auto;
+  scrollbar-color: var(--sheet-line) transparent;
+  scrollbar-gutter: stable;
+}
+.preview:focus-visible { outline-offset: -4px; }
+/* A page is as high as the window, so one whole page can be seen at a time. */
+.desk { position: relative; width: min(100%, max(440px, (100vh - 90 * var(--u)) * 210 / 297)); margin-left: auto; container-type: inline-size; }
 .preview .hint { margin-top: 20px; }
-.desk { position: relative; container-type: inline-size; }
 .sheet { aspect-ratio: 210 / 297; border: 1px solid var(--sheet-line); background: var(--paper); }
 .sheet + .sheet { margin-top: 28px; }
 .sheet img { display: block; width: 100%; height: 100%; }
@@ -219,17 +236,13 @@ legend { padding: 0; }
   .option:not(:has(:checked)) { border-color: Canvas; }
 }
 
-/* Narrow windows: one column */
-
-@media (max-width: 899px) {
-  :root, body[data-screen="edit"] { --red-line: 28px; --side: 20px; }
-  .open-screen, .edit-screen { grid-template-columns: minmax(0, 1fr); }
-  .open-screen { align-content: center; gap: 42px; padding-left: calc(var(--red-line) + 22px); }
-  .big-title { font-size: clamp(60px, 21vw, 116px); }
-  .underline { min-width: 104%; }
-  .tagline { font-size: 28px; }
-  .drop-box { min-height: 380px; padding: 28px 14px; }
-  .edit-screen { gap: 0; padding-right: 20px; }
-  .settings { position: static; max-height: none; padding: 28px 0 28px calc(var(--red-line) + 22px); overflow: visible; }
-  .preview { padding: 28px 0 42px calc(var(--red-line) + 28px); }
+/* Low windows: names stand beside their options, not above them */
+@media (max-height: 800px) {
+  .settings { padding-top: calc(28 * var(--u)); }
+  fieldset { display: flex; align-items: center; margin-top: calc(24 * var(--u)); }
+  legend { float: left; flex: none; width: 6.2em; }
+}
+@media (max-height: 600px) {
+  fieldset { margin-top: calc(10 * var(--u)); }
+  .encoding .hint { display: none; }
 }

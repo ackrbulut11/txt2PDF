@@ -33,13 +33,16 @@
       </svg>
       <p id="drop-text" class="drop-text" role="status">drop your file here</p>
       <button type="button" id="choose" class="ink-button">or choose one</button>
-      <p id="open-error" class="error" role="alert"></p>
     </section>
   </main>
 
   <main id="edit-screen" class="edit-screen" hidden>
     <form id="settings" class="settings" autocomplete="off">
-      <h1 class="small-title">TXT2PDF</h1>
+      <h1 class="small-title">TXT2PDF
+        <svg class="underline" viewBox="0 0 430 16" aria-hidden="true">
+          <path d="M3 11 C40 8 70 7 110 8 S200 11 250 8 S340 2 427 10"/>
+        </svg>
+      </h1>
       <p id="file-line" class="file-line" tabindex="-1"><span id="file-name"></span>, <button type="button" id="change" class="link-button" aria-label="change file">change</button></p>
 
       <div id="encoding-row" class="encoding" hidden>
@@ -52,8 +55,6 @@
         </select>
         <p id="encoding-hint" class="hint">Letters look wrong? Try another one.</p>
       </div>
-      <p id="edit-error" class="error" role="alert"></p>
-      <p id="preview-error" class="error" role="alert"></p>
 
       <fieldset>
         <legend>font</legend>
@@ -98,10 +99,9 @@
       </fieldset>
 
       <button type="submit" id="download" class="ink-button download">Download PDF</button>
-      <p id="download-error" class="error" role="alert"></p>
     </form>
 
-    <section class="preview" aria-label="Preview">
+    <section id="preview" class="preview" aria-label="Preview" tabindex="0">
       <div class="desk">
         <div id="sheets"></div>
         <span class="tape tape-left" aria-hidden="true"></span>
@@ -111,5 +111,8 @@
       <p id="status" class="visually-hidden" role="status"></p>
     </section>
   </main>
+
+  <!-- Lies over the page, so a message never moves anything -->
+  <p id="note" class="note" role="alert"></p>
 </body>
 </html>
