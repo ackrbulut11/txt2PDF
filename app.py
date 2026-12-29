@@ -212,7 +212,7 @@ def _listen() -> socket.socket:
 def main() -> None:
     listener = _listen()
     url = f"http://{HOST}:{listener.getsockname()[1]}"
-    print(f"\n  txt2PDF is running at {url}\n  Close this window or press Ctrl+C to stop it.\n")
+    print(f"\n  txt2PDF is running at {url}\n  Close this window or press Ctrl+C to stop it.\n", flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)  # the browser waits until the server answers
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[listener])
