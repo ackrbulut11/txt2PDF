@@ -1,13 +1,13 @@
-# Starts txt2PDF. The first run also installs what it needs into .venv
-# and puts an icon on the desktop.
-# Usage: .\start.ps1 [-NoBrowser]
-
-param([switch]$NoBrowser)
+# Opens txt2PDF. The first run also installs what it needs into .venv
+# and puts an icon on the desktop. Double-click txt2PDF.cmd to run this file.
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$windowed = Join-Path $PSScriptRoot '.venv\Scripts\pythonw.exe'  # Python without a console
+$app = Join-Path $PSScriptRoot 'window.py'
+$icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'txt2PDF.lnk'
 $stamp = Join-Path $PSScriptRoot '.venv\installed.txt'
 $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
@@ -17,25 +17,25 @@ function Stop-WithMessage([string]$Message) {
 }
 
 function Test-Python([string[]]$Command) {
-    # True when this command starts Python 3.11 or newer
+    # True when this command starts a Python that every package supports
     $program = $Command[0]
     [string[]]$rest = @($Command | Select-Object -Skip 1)
     if (-not (Get-Command $program -CommandType Application -ErrorAction SilentlyContinue)) { return $false }
     $ErrorActionPreference = 'Continue'
-    & $program @rest -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>$null | Out-Null
+    & $program @rest -c 'import sys; sys.exit(not (3, 11) <= sys.version_info < (3, 16))' 2>$null | Out-Null
     return $LASTEXITCODE -eq 0
 }
 
 function New-Environment {
     if ($uv) {
-        & $uv.Source venv --quiet --clear --seed --python '>=3.11' .venv
+        & $uv.Source venv --quiet --clear --seed --python '>=3.11,<3.16' .venv
     }
     # Without uv, or when it fails, look for an installed Python
     if (-not $uv -or $LASTEXITCODE -ne 0) {
-        $choices = @(@('py', '-3'), @('py', '-3.14'), @('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('python'), @('python3'))
+        $choices = @(@('py', '-3'), @('py', '-3.15'), @('py', '-3.14'), @('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('python'), @('python3'))
         $found = $choices | Where-Object { Test-Python $_ } | Select-Object -First 1
         if (-not $found) {
-            Stop-WithMessage 'txt2PDF needs Python 3.11 or newer. Get it from https://www.python.org/downloads/ and run this file again.'
+            Stop-WithMessage 'txt2PDF needs Python 3.11 to 3.15. Get it from https://www.python.org/downloads/ and run this file again.'
         }
         $program = @($found)[0]
         [string[]]$rest = @($found | Select-Object -Skip 1)
@@ -47,9 +47,9 @@ function New-Environment {
 function Add-DesktopIcon {
     # The app works without the icon, so a problem here must not stop it
     try {
-        $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'txt2PDF.lnk'
-        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-        $shortcut.TargetPath = Join-Path $PSScriptRoot 'txt2PDF.cmd'
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($icon)
+        $shortcut.TargetPath = $windowed
+        $shortcut.Arguments = "`"$app`""
         $shortcut.WorkingDirectory = $PSScriptRoot
         $shortcut.IconLocation = Join-Path $PSScriptRoot 'icon.ico'
         $shortcut.Description = 'Turn TXT and Markdown files into PDFs'
@@ -78,10 +78,8 @@ if (-not $ready) {
     }
     if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The setup did not finish. Check your internet connection, close txt2PDF if it is open, and run this file again.' }
     Set-Content -LiteralPath $stamp -Value $wanted
-    if ($isFirst) { Add-DesktopIcon }
+    # An update keeps the icon correct, but does not bring back a deleted one
+    if ($isFirst -or (Test-Path -LiteralPath $icon)) { Add-DesktopIcon }
 }
 
-$options = @()
-if ($NoBrowser) { $options += '--no-browser' }
-& $python app.py @options
-exit $LASTEXITCODE
+Start-Process -FilePath $windowed -ArgumentList "`"$app`"" -WorkingDirectory $PSScriptRoot
