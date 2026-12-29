@@ -12,7 +12,7 @@ Turn TXT and Markdown files into clean PDFs. A small Windows app that works offl
 
 The first start needs the internet to install a few packages. It also puts a **txt2PDF icon on your desktop**. After that, just double-click the icon.
 
-If you move the folder, delete the old icon and the `.venv` folder, then double-click `txt2PDF.cmd` again.
+If you move the folder, double-click `txt2PDF.cmd` once more to correct the icon.
 
 ## Use
 
@@ -30,13 +30,21 @@ If you move the folder, delete the old icon and the `.venv` folder, then double-
 - Emoji, some symbols, and scripts such as Arabic or Chinese are not supported.
 - In TXT files, columns made with spaces or tabs line up only with the Mono font.
 
-## Tests
+## Files
+
+| Folder | What is in it |
+|---|---|
+| `src` | The app: Python code, the page (`web`) and the fonts (`fonts`) |
+| `tests` | Tests |
+| `docs` | Pictures for this page |
+
+Run the tests:
 
 ```powershell
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pip install -r tests\requirements.txt
+.venv\Scripts\python -m pytest tests
 ```
 
 ## License
 
-[MIT](LICENSE). The fonts in `fonts/` use the SIL Open Font License.
+[MIT](LICENSE). The fonts in `src/fonts` use the SIL Open Font License.

@@ -183,7 +183,7 @@ class Renderer:
         fonts = typst.Fonts(
             include_system_fonts=False,
             include_embedded_fonts=False,
-            font_paths=[FONTS / name for name in ("noto-serif", "noto-sans", "jetbrains-mono")],
+            font_paths=[FONTS],
         )
         self._compiler = typst.Compiler(font_paths=fonts)
         # The compiler fails with "Already borrowed" when two threads use it.

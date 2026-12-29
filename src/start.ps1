@@ -2,13 +2,15 @@
 # and puts an icon on the desktop. Double-click txt2PDF.cmd to run this file.
 
 $ErrorActionPreference = 'Stop'
-Set-Location -LiteralPath $PSScriptRoot
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $root
 
-$python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
-$windowed = Join-Path $PSScriptRoot '.venv\Scripts\pythonw.exe'  # Python without a console
+$python = Join-Path $root '.venv\Scripts\python.exe'
+$windowed = Join-Path $root '.venv\Scripts\pythonw.exe'  # Python without a console
 $app = Join-Path $PSScriptRoot 'window.py'
 $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'txt2PDF.lnk'
-$stamp = Join-Path $PSScriptRoot '.venv\installed.txt'
+$packages = Join-Path $PSScriptRoot 'requirements.txt'
+$stamp = Join-Path $root '.venv\installed.txt'
 $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
 function Stop-WithMessage([string]$Message) {
@@ -50,36 +52,37 @@ function Add-DesktopIcon {
         $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($icon)
         $shortcut.TargetPath = $windowed
         $shortcut.Arguments = "`"$app`""
-        $shortcut.WorkingDirectory = $PSScriptRoot
-        $shortcut.IconLocation = Join-Path $PSScriptRoot 'icon.ico'
+        $shortcut.WorkingDirectory = $root
+        $shortcut.IconLocation = Join-Path $PSScriptRoot 'web\icon.ico'
         $shortcut.Description = 'Turn TXT and Markdown files into PDFs'
         $shortcut.Save()
-        Write-Host '  A txt2PDF icon is on your desktop now.'
     }
     catch {
         Write-Host '  The desktop icon could not be added. Open txt2PDF.cmd to start the app.'
     }
 }
 
-$wanted = (Get-FileHash -LiteralPath 'requirements.txt').Hash
-$ready = (Test-Python @($python)) -and (Test-Path -LiteralPath $stamp) -and
+$wanted = (Get-FileHash -LiteralPath $packages).Hash
+$isFirst = -not (Test-Path -LiteralPath $stamp)
+$ready = (Test-Python @($python)) -and -not $isFirst -and
     ((Get-Content -LiteralPath $stamp -TotalCount 1) -eq $wanted)
 
 if (-not $ready) {
     Write-Host "`n  Setting up txt2PDF. This is needed only once..."
     # Without the stamp the last setup did not finish, so start again
-    $isFirst = -not (Test-Path -LiteralPath $stamp)
     if ($isFirst -or -not (Test-Python @($python))) { New-Environment }
     if ($uv) {
-        & $uv.Source pip install --quiet --python $python -r requirements.txt
+        & $uv.Source pip install --quiet --python $python -r $packages
     }
     if (-not $uv -or $LASTEXITCODE -ne 0) {
-        & $python -m pip install --quiet --disable-pip-version-check -r requirements.txt
+        & $python -m pip install --quiet --disable-pip-version-check -r $packages
     }
     if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The setup did not finish. Check your internet connection, close txt2PDF if it is open, and run this file again.' }
     Set-Content -LiteralPath $stamp -Value $wanted
-    # An update keeps the icon correct, but does not bring back a deleted one
-    if ($isFirst -or (Test-Path -LiteralPath $icon)) { Add-DesktopIcon }
 }
 
-Start-Process -FilePath $windowed -ArgumentList "`"$app`"" -WorkingDirectory $PSScriptRoot
+# The first run adds the icon. Later runs only correct it, in case the folder was
+# moved. A deleted icon stays deleted.
+if ($isFirst -or (Test-Path -LiteralPath $icon)) { Add-DesktopIcon }
+
+Start-Process -FilePath $windowed -ArgumentList "`"$app`"" -WorkingDirectory $root

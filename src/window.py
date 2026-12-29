@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 TITLE = "txt2PDF"
 HOST = "127.0.0.1"
-PLACE_FILE = HERE / "window.json"  # only the size and place of the window
+PLACE_FILE = HERE.parent / ".venv" / "window.json"  # only the size and place of the window
 MIN_SIZE = (760, 540)
 MAX_SIZE = (1500, 1000)
 WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2/"
@@ -87,15 +87,20 @@ def save_place(window, file: Path = PLACE_FILE) -> None:
 def show_open_window() -> bool:
     """When txt2PDF is already open, bring it to the front instead."""
     kernel, user = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.windll.user32
-    show_open_window.mutex = kernel.CreateMutexW(None, False, "txt2PDF-window")  # kept until exit
-    if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
-        return False
-    user.FindWindowW.restype = ctypes.c_void_p
-    handle = ctypes.c_void_p(user.FindWindowW(None, TITLE))
-    if handle:
-        if user.IsIconic(handle):
-            user.ShowWindow(handle, 9)  # SW_RESTORE
-        user.SetForegroundWindow(handle)
+    kernel.CreateMutexW.restype = user.FindWindowW.restype = ctypes.c_void_p
+    # The other copy may still be starting or closing, so give it some time.
+    for _ in range(100):
+        mutex = ctypes.c_void_p(kernel.CreateMutexW(None, False, "txt2PDF-window"))
+        if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+            return False  # Windows keeps the mutex until this process ends
+        kernel.CloseHandle(mutex)
+        window = ctypes.c_void_p(user.FindWindowW(None, TITLE))
+        if window and user.IsWindowVisible(window):
+            if user.IsIconic(window):
+                user.ShowWindow(window, 9)  # SW_RESTORE
+            user.SetForegroundWindow(window)
+            return True
+        time.sleep(0.1)
     return True
 
 
@@ -146,7 +151,7 @@ def main() -> None:
             tell(f"txt2PDF could not start.\n\n{error}")
             window.destroy()
 
-    webview.start(load, icon=str(HERE / "icon.ico"))
+    webview.start(load, icon=str(HERE / "web" / "icon.ico"))
 
 
 if __name__ == "__main__":

@@ -122,7 +122,7 @@ def test_waiting_old_previews_are_dropped(client, upload):
 
 
 def test_other_websites_cannot_use_the_server(client):
-    assert client.get("/fonts/noto-sans/OFL.txt", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/fonts/NotoSans-OFL.txt", headers={"Host": "evil.example"}).status_code == 400
 
 
 def test_answers_are_not_stored_on_disk(client):
