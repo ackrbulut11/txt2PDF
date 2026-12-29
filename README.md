@@ -6,15 +6,13 @@ Turn TXT and Markdown files into clean PDFs. It runs on your own computer and wo
 
 ## Start
 
-You need Windows and [Python 3.11 or newer](https://www.python.org/downloads/) (or [uv](https://docs.astral.sh/uv/)).
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/). You need Windows.
+2. Download this project: **Code > Download ZIP**, then unzip it. Or use `git clone`.
+3. Double-click `txt2PDF.cmd` in the folder.
 
-```powershell
-git clone https://github.com/ackrbulut11/txt2PDF.git
-cd txt2PDF
-powershell -ExecutionPolicy Bypass -File .\start.ps1
-```
+The first start needs the internet to install a few packages. It also puts a **txt2PDF icon on your desktop**. After that, just double-click the icon. Your browser opens by itself.
 
-The first start needs the internet to install a few packages. After that it works offline. Your browser opens by itself.
+To stop the app, close its black window. If you move the folder, delete the old icon and the `.venv` folder, then double-click `txt2PDF.cmd` again.
 
 ## Use
 

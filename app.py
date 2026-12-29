@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import socket
 import sys
+import urllib.request
 import uuid
 import webbrowser
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from http.client import HTTPException as HTTPProtocolError
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, unquote
@@ -210,7 +212,23 @@ def _listen() -> socket.socket:
     raise SystemExit("No free port was found on this computer.")
 
 
+def _is_running(url: str) -> bool:
+    """True when txt2PDF already answers at this address."""
+    try:
+        with urllib.request.urlopen(url, timeout=1) as answer:
+            return b"<title>TXT2PDF</title>" in answer.read(10_000)
+    except (OSError, HTTPProtocolError):
+        return False
+
+
 def main() -> None:
+    usual = f"http://{HOST}:{PORT}"
+    if _is_running(usual):
+        print(f"\n  txt2PDF is already running at {usual}\n", flush=True)
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(usual)
+        return
+
     listener = _listen()
     url = f"http://{HOST}:{listener.getsockname()[1]}"
     print(f"\n  txt2PDF is running at {url}\n  Close this window or press Ctrl+C to stop it.\n", flush=True)

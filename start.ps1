@@ -1,4 +1,5 @@
-# Starts txt2PDF. The first run also installs what it needs into .venv.
+# Starts txt2PDF. The first run also installs what it needs into .venv
+# and puts an icon on the desktop.
 # Usage: .\start.ps1 [-NoBrowser]
 
 param([switch]$NoBrowser)
@@ -43,6 +44,23 @@ function New-Environment {
     if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'Python could not be set up. See the message above.' }
 }
 
+function Add-DesktopIcon {
+    # The app works without the icon, so a problem here must not stop it
+    try {
+        $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'txt2PDF.lnk'
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        $shortcut.TargetPath = Join-Path $PSScriptRoot 'txt2PDF.cmd'
+        $shortcut.WorkingDirectory = $PSScriptRoot
+        $shortcut.IconLocation = Join-Path $PSScriptRoot 'icon.ico'
+        $shortcut.Description = 'Turn TXT and Markdown files into PDFs'
+        $shortcut.Save()
+        Write-Host '  A txt2PDF icon is on your desktop now.'
+    }
+    catch {
+        Write-Host '  The desktop icon could not be added. Open txt2PDF.cmd to start the app.'
+    }
+}
+
 $wanted = (Get-FileHash -LiteralPath 'requirements.txt').Hash
 $ready = (Test-Python @($python)) -and (Test-Path -LiteralPath $stamp) -and
     ((Get-Content -LiteralPath $stamp -TotalCount 1) -eq $wanted)
@@ -50,7 +68,8 @@ $ready = (Test-Python @($python)) -and (Test-Path -LiteralPath $stamp) -and
 if (-not $ready) {
     Write-Host "`n  Setting up txt2PDF. This is needed only once..."
     # Without the stamp the last setup did not finish, so start again
-    if (-not (Test-Python @($python)) -or -not (Test-Path -LiteralPath $stamp)) { New-Environment }
+    $isFirst = -not (Test-Path -LiteralPath $stamp)
+    if ($isFirst -or -not (Test-Python @($python))) { New-Environment }
     if ($uv) {
         & $uv.Source pip install --quiet --python $python -r requirements.txt
     }
@@ -59,6 +78,7 @@ if (-not $ready) {
     }
     if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The setup did not finish. Check your internet connection, close txt2PDF if it is open, and run this file again.' }
     Set-Content -LiteralPath $stamp -Value $wanted
+    if ($isFirst) { Add-DesktopIcon }
 }
 
 $options = @()

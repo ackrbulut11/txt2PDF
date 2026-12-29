@@ -1,6 +1,7 @@
 import io
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import quote, unquote
 
 import pytest
@@ -129,3 +130,20 @@ def test_answers_are_not_stored_on_disk(client):
     answer = client.get("/api/previews/none/1.svg")
     assert answer.headers["cache-control"] == "no-store"
     assert "default-src 'self'" in answer.headers["content-security-policy"]
+
+
+@pytest.mark.parametrize(("page", "ours"), [(b"<title>TXT2PDF</title>", True), (b"<title>Other</title>", False)])
+def test_finds_an_app_that_is_already_running(page, ours):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(page)
+
+        def log_message(self, *_):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as other:
+        threading.Thread(target=other.handle_request, daemon=True).start()
+        assert server._is_running(f"http://127.0.0.1:{other.server_port}") is ours
+    assert not server._is_running(f"http://127.0.0.1:{other.server_port}")
