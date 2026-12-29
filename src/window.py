@@ -151,7 +151,7 @@ def main() -> None:
             tell(f"txt2PDF could not start.\n\n{error}")
             window.destroy()
 
-    webview.start(load, icon=str(HERE / "web" / "icon.ico"))
+    webview.start(load, icon=str(HERE / "ui" / "icon.ico"))
 
 
 if __name__ == "__main__":

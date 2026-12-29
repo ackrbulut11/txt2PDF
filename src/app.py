@@ -189,4 +189,4 @@ async def make_pdf(file_id: str, settings: Settings, request: Request) -> Respon
 
 
 app.mount("/fonts", StaticFiles(directory=HERE / "fonts"))
-app.mount("/", StaticFiles(directory=HERE / "web", html=True))
+app.mount("/", StaticFiles(directory=HERE / "ui", html=True))

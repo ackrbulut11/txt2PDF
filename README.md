@@ -34,7 +34,7 @@ If you move the folder, double-click `txt2PDF.cmd` once more to correct the icon
 
 | Folder | What is in it |
 |---|---|
-| `src` | The app: Python code, the page (`web`) and the fonts (`fonts`) |
+| `src` | The app: Python code, the screen (`ui`) and the fonts (`fonts`) |
 | `tests` | Tests |
 | `docs` | Pictures for this page |
 

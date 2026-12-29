@@ -1,10 +1,10 @@
-"""The page must work without the internet and use only the agreed colours."""
+"""The screen must work without the internet and use only the agreed colours."""
 
 import re
 from pathlib import Path
 
-WEB = Path(__file__).parent.parent / "src" / "web"
-FILES = [path for path in WEB.iterdir() if path.suffix != ".ico"]
+UI = Path(__file__).parent.parent / "src" / "ui"
+FILES = [path for path in UI.iterdir() if path.suffix != ".ico"]
 COLOURS = {"#ffffff", "#cfe0f5", "#e0403a", "#1f3fae", "#222222", "#f7d94c", "#8a9bc4"}
 
 

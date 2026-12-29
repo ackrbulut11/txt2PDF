@@ -53,7 +53,7 @@ function Add-DesktopIcon {
         $shortcut.TargetPath = $windowed
         $shortcut.Arguments = "`"$app`""
         $shortcut.WorkingDirectory = $root
-        $shortcut.IconLocation = Join-Path $PSScriptRoot 'web\icon.ico'
+        $shortcut.IconLocation = Join-Path $PSScriptRoot 'ui\icon.ico'
         $shortcut.Description = 'Turn TXT and Markdown files into PDFs'
         $shortcut.Save()
     }
